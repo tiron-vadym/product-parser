@@ -1,0 +1,48 @@
+version: '3.9'
+
+services:
+  api:
+    platform: linux/amd64
+    build: .
+    container_name: product-parser-api
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      MONGO_DSN: mongodb://mongo:27017
+      MONGO_DB: product_parser
+      REQUEST_TIMEOUT: 20
+      # Optional: URL -> SKU map for Comfy fallback when anti-bot blocks HTML parsing.
+      COMFY_SKU_MAP_JSON: ${COMFY_SKU_MAP_JSON:-{}}
+    ports:
+      - "8000:8000"
+    networks:
+      - productparser
+
+  mongo:
+    platform: linux/amd64
+    image: mongo:6.0
+    container_name: product-parser-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    environment:
+      MONGO_INITDB_DATABASE: product_parser
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    networks:
+      - productparser
+
+volumes:
+  mongo_data:
+    driver: local
+
+networks:
+  productparser:
+    driver: bridge
